@@ -86,5 +86,9 @@
 		<string>tez</string>
 		<string>paytmmp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a tenant's Aadhaar card for your records.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a photo of a tenant's Aadhaar card for your records.</string>
 </dict>
 </plist>

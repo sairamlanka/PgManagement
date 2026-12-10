@@ -12,6 +12,8 @@ import { HealthController } from './health.controller';
 import { MailModule } from './mail/mail.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PropertiesModule } from './properties/properties.module';
+import { StorageModule } from './storage/storage.module';
+import { TenantsModule } from './tenants/tenants.module';
 
 @Module({
   imports: [
@@ -33,6 +35,8 @@ import { PropertiesModule } from './properties/properties.module';
     MailModule,
     AuthModule,
     PropertiesModule,
+    StorageModule,
+    TenantsModule,
   ],
   controllers: [HealthController],
   providers: [

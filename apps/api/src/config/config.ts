@@ -8,6 +8,10 @@ export interface AppConfig {
   appLinkBase: string;
   mailTransport: 'console' | 'memory' | 'ses';
   mailFrom: string;
+  /** Where encrypted private documents are stored (local driver). */
+  storageDir: string;
+  /** Public base URL of this API, used to build signed file links. */
+  publicUrl: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -25,6 +29,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appLinkBase: env.APP_LINK_BASE ?? 'pgmanager://app',
     mailTransport: (env.MAIL_TRANSPORT as AppConfig['mailTransport']) ?? 'console',
     mailFrom: env.MAIL_FROM ?? 'PG Manager <no-reply@example.com>',
+    storageDir: env.STORAGE_DIR ?? './.private-storage',
+    publicUrl: (env.APP_PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, ''),
   };
 }
 

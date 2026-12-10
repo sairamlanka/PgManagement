@@ -9,6 +9,9 @@ import '../properties/property_detail_screen.dart';
 import '../properties/property_form_screen.dart';
 import '../properties/room_form_screen.dart';
 import '../properties/upi_setup_screen.dart';
+import '../tenants/add_tenant_screen.dart';
+import '../tenants/tenant_detail_screen.dart';
+import '../tenants/tenants_screen.dart';
 
 const ownerTabs = [
   ShellTab('Dashboard', Icons.dashboard_outlined, Icons.dashboard),
@@ -55,8 +58,11 @@ StatefulShellRoute ownerShellRoute() => StatefulShellRoute.indexedStack(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/owner/tenants',
-            builder: (_, _) => const PlannedScreen(
-                title: 'Tenants', icon: Icons.people, description: 'Register tenants and manage check-in and check-out.'),
+            builder: (_, _) => const TenantsScreen(),
+            routes: [
+              GoRoute(path: 'new', builder: (_, _) => const AddTenantScreen()),
+              GoRoute(path: ':id', builder: (_, s) => TenantDetailScreen(tenantId: s.pathParameters['id']!)),
+            ],
           ),
         ]),
         StatefulShellBranch(routes: [
