@@ -1,6 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
+import '../../widgets/async_view.dart';
+import 'properties_repository.dart';
 import 'property_models.dart';
 
 Color bedStatusColor(BedStatus s) => switch (s) {
@@ -25,21 +28,21 @@ class BedTile extends StatelessWidget {
       button: onTap != null,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
-          width: 72,
-          height: 72,
+          width: 76,
+          height: 76,
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            border: Border.all(color: color, width: 1.5),
-            borderRadius: BorderRadius.circular(10),
+            color: color.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(caption ?? bed.label, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
-            const SizedBox(height: 4),
+            Icon(bed.status == BedStatus.occupied ? Icons.person_rounded : Icons.bed_rounded, color: color, size: 22),
+            const SizedBox(height: 2),
+            Text(caption ?? bed.label, style: TextStyle(fontWeight: FontWeight.w800, color: color)),
             Text(
               bed.occupant?.initials ?? bedStatusLabel(bed.status).split(' ').first,
-              style: TextStyle(fontSize: 11, color: color),
+              style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w500),
             ),
           ]),
         ),
@@ -62,10 +65,11 @@ class StatusLegend extends StatelessWidget {
       ]);
 }
 
-/// Bottom sheet for changing a bed's status by hand. Occupied beds are changed by check-out or move only.
-Future<BedStatus?> pickBedStatus(BuildContext context, Bed bed) {
+/// Bottom sheet for a bed: change its status by hand, or remove it. Occupied beds are changed by check-out
+/// or move only. Returns true when something changed.
+Future<bool> manageBed(BuildContext context, WidgetRef ref, Bed bed) async {
   if (bed.status == BedStatus.occupied) {
-    return showModalBottomSheet<BedStatus>(
+    await showModalBottomSheet<void>(
       context: context,
       builder: (_) => Padding(
         padding: const EdgeInsets.all(24),
@@ -75,8 +79,10 @@ Future<BedStatus?> pickBedStatus(BuildContext context, Bed bed) {
         ),
       ),
     );
+    return false;
   }
-  return showModalBottomSheet<BedStatus>(
+  const remove = 'remove';
+  final choice = await showModalBottomSheet<Object>(
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -88,7 +94,42 @@ Future<BedStatus?> pickBedStatus(BuildContext context, Bed bed) {
             trailing: s == bed.status ? const Icon(Icons.check) : null,
             onTap: () => Navigator.pop(ctx, s),
           ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.delete_outline, color: AppColors.overdue),
+          title: const Text('Remove this bed', style: TextStyle(color: AppColors.overdue)),
+          onTap: () => Navigator.pop(ctx, remove),
+        ),
       ]),
     ),
   );
+  if (choice == null || choice == bed.status || !context.mounted) return false;
+  final repo = ref.read(propertiesRepositoryProvider);
+  try {
+    if (choice == remove) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Remove bed ${bed.label}?'),
+          content: const Text('The bed is removed from the room. This cannot be undone.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.overdue),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return false;
+      await repo.deleteBed(bed.id);
+    } else {
+      await repo.setBedStatus(bed.id, choice as BedStatus);
+    }
+    return true;
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+    return false;
+  }
 }

@@ -36,6 +36,8 @@ class PropertiesRepository {
 
   Future<void> addBed(String roomId) => api.rpc('add_bed', {'p_room_id': roomId});
 
+  Future<void> deleteBed(String bedId) => api.rpc('delete_bed', {'p_bed_id': bedId});
+
   Future<void> setBedStatus(String bedId, BedStatus status) =>
       api.rpc('update_bed', {'p_bed_id': bedId, 'p_status': bedStatusToApi(status)});
 

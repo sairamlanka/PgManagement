@@ -106,14 +106,7 @@ class _BoardGrid extends ConsumerWidget {
             BedTile(
               bed: bed,
               onTap: () async {
-                final status = await pickBedStatus(context, bed);
-                if (status == null || status == bed.status) return;
-                try {
-                  await ref.read(propertiesRepositoryProvider).setBedStatus(bed.id, status);
-                  onChanged();
-                } catch (e) {
-                  if (context.mounted) showError(context, e);
-                }
+                if (await manageBed(context, ref, bed)) onChanged();
               },
             ),
         ]),

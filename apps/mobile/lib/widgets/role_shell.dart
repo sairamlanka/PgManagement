@@ -17,12 +17,15 @@ class RoleShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: shell,
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: DecoratedBox(
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE6E8F0)))),
+          child: NavigationBar(
           selectedIndex: shell.currentIndex,
           onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
           destinations: [
             for (final t in tabs) NavigationDestination(icon: Icon(t.icon), selectedIcon: Icon(t.selectedIcon), label: t.label),
           ],
+          ),
         ),
       );
 }

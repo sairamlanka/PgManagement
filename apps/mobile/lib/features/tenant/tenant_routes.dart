@@ -6,6 +6,7 @@ import '../../widgets/role_shell.dart';
 import '../payments/pay_rent_screen.dart';
 import '../payments/payment_history_screen.dart';
 import '../payments/payment_order_screen.dart';
+import '../my_id/my_id_screen.dart';
 import '../profile/profile_screen.dart';
 import '../tenant_home/tenant_home_screen.dart';
 
@@ -39,7 +40,11 @@ StatefulShellRoute tenantShellRoute() => StatefulShellRoute.indexedStack(
           GoRoute(path: '/tenant/history', builder: (_, _) => const PaymentHistoryScreen()),
         ]),
         StatefulShellBranch(routes: [
-          GoRoute(path: '/tenant/profile', builder: (_, _) => const ProfileScreen()),
+          GoRoute(
+            path: '/tenant/profile',
+            builder: (_, _) => const ProfileScreen(),
+            routes: [GoRoute(path: 'id', builder: (_, _) => const MyIdScreen())],
+          ),
         ]),
       ],
     );

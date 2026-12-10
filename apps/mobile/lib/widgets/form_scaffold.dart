@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme.dart';
+
 /// Centered, scrollable form layout shared by the auth screens.
 class FormScaffold extends StatelessWidget {
   const FormScaffold({super.key, required this.title, this.subtitle, required this.children, this.showBack = false});
@@ -23,7 +25,21 @@ class FormScaffold extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(title, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        gradient: AppColors.heroGradient,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [BoxShadow(color: AppColors.brand.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+                      ),
+                      child: const Icon(Icons.apartment_rounded, color: Colors.white, size: 30),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(title, style: text.headlineMedium),
                   if (subtitle != null) ...[
                     const SizedBox(height: 8),
                     Text(subtitle!, style: text.bodyLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
@@ -51,7 +67,7 @@ class ErrorBanner extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(12)),
       child: Text(message!, style: TextStyle(color: scheme.onErrorContainer)),
     );
   }
@@ -103,4 +119,36 @@ class _PasswordFieldState extends State<PasswordField> {
           ),
         ),
       );
+}
+
+/// Soft tinted box with an icon, for short explanations inside forms and screens.
+class InfoNote extends StatelessWidget {
+  const InfoNote({super.key, required this.icon, required this.text, this.color, this.action});
+  final IconData icon;
+  final String text;
+  final Color? color;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Theme.of(context).colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.withValues(alpha: 0.2)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: c, size: 22),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(text, style: Theme.of(context).textTheme.bodyMedium),
+            if (action != null) ...[const SizedBox(height: 8), action!],
+          ]),
+        ),
+      ]),
+    );
+  }
 }

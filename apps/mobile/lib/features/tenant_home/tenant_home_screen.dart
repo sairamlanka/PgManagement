@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../my_id/my_id_repository.dart';
 import '../notifications/notifications_screen.dart';
+import '../../widgets/form_scaffold.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../widgets/async_view.dart';
@@ -46,6 +48,7 @@ class TenantHomeScreen extends ConsumerWidget {
               Text('${h.propertyName} · Room ${h.roomNumber} · Bed ${h.bedLabel}', style: Theme.of(context).textTheme.bodyMedium),
             Text('Tenant ID ${h.tenantCode}', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
+            const _IdReminder(),
             _RentCard(h),
             const SizedBox(height: 24),
             Text('Recent payments', style: Theme.of(context).textTheme.titleMedium),
@@ -79,46 +82,77 @@ class _RentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final cm = h.currentMonth;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text('Monthly rent', style: text.bodySmall)),
-            if (cm != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: invoiceStatusColor(cm.status).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                child: Text(
-                  'This month: ${invoiceStatusLabel(cm.status)}',
-                  style: TextStyle(color: invoiceStatusColor(cm.status), fontSize: 12, fontWeight: FontWeight.w600),
-                ),
+    final owes = h.outstandingPaise > 0;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: AppColors.heroGradient,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [BoxShadow(color: AppColors.brand.withValues(alpha: 0.3), blurRadius: 20, offset: const Offset(0, 8))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(owes ? 'Amount due' : 'All paid up', style: text.bodyMedium?.copyWith(color: Colors.white70))),
+          if (cm != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                'This month: ${invoiceStatusLabel(cm.status)}',
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
               ),
-          ]),
-          Text(h.monthlyRentPaise == null ? '-' : formatRupees(h.monthlyRentPaise!), style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-          const Divider(height: 24),
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Outstanding', style: text.bodySmall),
-                Text(
-                  formatRupees(h.outstandingPaise),
-                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: h.outstandingPaise > 0 ? AppColors.overdue : AppColors.available),
-                ),
-              ]),
             ),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('Next due', style: text.bodySmall),
-              Text(h.nextDueDate == null ? 'Nothing due' : DateFormat('d MMM yyyy').format(h.nextDueDate!), style: text.titleMedium),
-            ]),
-          ]),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () => context.go('/tenant/pay'),
-            icon: const Icon(Icons.currency_rupee),
-            label: Text(h.outstandingPaise > 0 ? 'Pay rent' : 'Pay for another tenant'),
+        ]),
+        const SizedBox(height: 6),
+        Text(formatRupees(h.outstandingPaise), style: text.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: _HeroFact('Monthly rent', h.monthlyRentPaise == null ? '-' : formatRupees(h.monthlyRentPaise!)),
+          ),
+          Expanded(
+            child: _HeroFact('Next due', h.nextDueDate == null ? 'Nothing due' : DateFormat('d MMM yyyy').format(h.nextDueDate!)),
           ),
         ]),
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.brandDeep),
+          onPressed: () => context.go('/tenant/pay'),
+          icon: const Icon(Icons.currency_rupee),
+          label: Text(owes ? 'Pay rent' : 'Pay for another tenant'),
+        ),
+      ]),
+    );
+  }
+}
+
+class _HeroFact extends StatelessWidget {
+  const _HeroFact(this.label, this.value);
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        const SizedBox(height: 2),
+        Text(value, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+      ]);
+}
+
+/// Asks the tenant to upload their Aadhaar until it is on file.
+class _IdReminder extends ConsumerWidget {
+  const _IdReminder();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final doc = ref.watch(myIdProvider).value;
+    if (doc == null || doc.complete) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: InfoNote(
+        icon: Icons.badge_outlined,
+        color: AppColors.pending,
+        text: 'Your PG owner is waiting for your Aadhaar.',
+        action: FilledButton.tonal(onPressed: () => context.push('/tenant/profile/id'), child: const Text('Upload now')),
       ),
     );
   }

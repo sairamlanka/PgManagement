@@ -3,10 +3,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/money.dart';
+import '../../core/theme.dart';
 import '../../widgets/async_view.dart';
 import '../properties/properties_repository.dart';
 import '../properties/property_models.dart';
-import 'id_document_picker.dart';
 import 'tenant_models.dart';
 import 'tenants_repository.dart';
 import 'tenants_screen.dart';
@@ -68,15 +68,14 @@ class TenantDetailScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           Card(
             child: Column(children: [
-              ListTile(leading: const Icon(Icons.badge_outlined), title: Text(t.idMasked ?? 'Last 4 digits not recorded')),
+              ListTile(leading: const Icon(Icons.badge_outlined), title: Text(t.idMasked ?? 'Last 4 digits not added yet')),
               for (final (side, has) in [('front', t.hasIdFront), ('back', t.hasIdBack)])
                 ListTile(
-                  leading: Icon(has ? Icons.image_outlined : Icons.add_photo_alternate_outlined),
+                  leading: Icon(has ? Icons.image_outlined : Icons.hourglass_empty, color: has ? AppColors.available : AppColors.pending),
                   title: Text('${side == 'front' ? 'Front' : 'Back'} side'),
-                  trailing: has ? const Text('View') : const Text('Upload'),
-                  onTap: () => has
-                      ? _viewDocument(context, ref, side)
-                      : _uploadDocument(context, ref, side, onDone: reload),
+                  subtitle: has ? null : const Text('Waiting for the tenant to upload'),
+                  trailing: has ? const Text('View') : null,
+                  onTap: has ? () => _viewDocument(context, ref, side) : null,
                 ),
             ]),
           ),
@@ -174,38 +173,6 @@ class TenantDetailScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) showError(context, e);
     }
-  }
-
-  Future<void> _uploadDocument(BuildContext context, WidgetRef ref, String side, {required VoidCallback onDone}) async {
-    String? picked;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text('Aadhaar ${side == 'front' ? 'front' : 'back'} side'),
-          content: SizedBox(
-            width: 280,
-            child: IdDocumentPicker(label: 'Choose image', path: picked, onPicked: (p) => setState(() => picked = p)),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () async {
-                if (picked == null) return;
-                Navigator.pop(ctx);
-                try {
-                  await ref.read(tenantsRepositoryProvider).uploadIdDocument(tenantId, side, picked!);
-                  onDone();
-                } catch (e) {
-                  if (context.mounted) showError(context, e);
-                }
-              },
-              child: const Text('Upload'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<Bed?> _pickFreeBed(BuildContext context, WidgetRef ref) async {

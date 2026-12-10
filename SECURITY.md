@@ -13,9 +13,9 @@ How each requirement in the product spec is met on Supabase, and where it is tes
 
 | Requirement | How | Test |
 |---|---|---|
-| No Aadhaar document is publicly accessible | Private Storage bucket `id-documents` with no access policies for app users (encrypted at rest by Supabase). Upload and viewing go only through the `id-document` Edge Function, which checks ownership in the database first and sniffs file type from the bytes. | `owner.test.js`, `security.test.js` |
-| Authorised viewing only, by short-lived links | Only the tenant's own owner gets a signed URL, valid for 5 minutes. Each view is audited. | `owner.test.js` |
-| No tenant sees another tenant's documents | Tenants have no document functions; other owners get 404. | `security.test.js` |
+| No Aadhaar document is publicly accessible | Private Storage bucket `id-documents` with no access policies for app users (encrypted at rest by Supabase). The tenant uploads their own ID from their profile; owners can only view or delete. Upload and viewing go only through the `id-document` Edge Function, which checks the caller in the database first and sniffs file type from the bytes. | `owner.test.js`, `security.test.js` |
+| Authorised viewing only, by short-lived links | Only the tenant and their own owner get a signed URL, valid for 5 minutes. Each view is audited. | `owner.test.js` |
+| No tenant sees another tenant's documents | Tenant functions act only on the caller's own record; other owners get 404. | `security.test.js` |
 | Mask Aadhaar in the UI | Only the last 4 digits are stored as text, shown as `XXXX XXXX 1234`. | `owner.test.js` |
 | Retention and deletion (DPDP Act 2023) | Consent is recorded when the tenant activates. A daily job (`id-retention`) deletes images 90 days after check-out or deactivation; the owner can delete earlier. | `owner.test.js` |
 

@@ -179,20 +179,26 @@ describe('tenants', () => {
     assert.deepEqual(await names({ p_status: 'active' }), ['Anil Sharma']);
   });
 
-  it('ID documents: only the owner, only last 4 digits shown, retention after check-out', async () => {
+  it('ID documents: tenant uploads their own, owner views, only last 4 digits shown, retention after check-out', async () => {
     const { owner, beds } = await ownerWithRoom(1);
     const t = await inviteTenant(owner, { bedId: beds[0].id, joiningDate: todayIst() });
-    await owner.rpc('update_tenant', { p_id: t.tenantId, p_id_type: 'AADHAAR', p_id_last4: '1234' });
-    await rejects(owner.rpc('update_tenant', { p_id: t.tenantId, p_id_last4: '123456789012' }), 400, 'INVALID_ID');
-    const target = await owner.rpc('id_document_upload_target', { p_tenant_id: t.tenantId, p_side: 'front' });
+    await rejects(t.user.rpc('my_id_upload_target', { p_side: 'front' }), 403); // not activated yet
+    await activate(t);
+    await rejects(owner.rpc('my_id_upload_target', { p_side: 'front' }), 403);
+    await rejects(t.user.rpc('set_my_id_last4', { p_id_last4: '123456789012' }), 400, 'INVALID_ID');
+    await t.user.rpc('set_my_id_last4', { p_id_last4: '1234' });
+    const target = await t.user.rpc('my_id_upload_target', { p_side: 'front' });
     assert.equal(target.folder, `${owner.id}/${t.tenantId}`);
-    await rejects(service.rpc('svc_set_id_document', { p_owner_id: owner.id, p_tenant_id: t.tenantId, p_side: 'front', p_path: `other/${t.tenantId}/x.jpg` }), 400, 'INVALID_PATH');
-    await service.rpc('svc_set_id_document', { p_owner_id: owner.id, p_tenant_id: t.tenantId, p_side: 'front', p_path: `${target.folder}/front-1.jpg` });
+    await rejects(service.rpc('svc_set_id_document', { p_user_id: t.userId, p_side: 'front', p_path: `other/${t.tenantId}/x.jpg` }), 400, 'INVALID_PATH');
+    await service.rpc('svc_set_id_document', { p_user_id: t.userId, p_side: 'front', p_path: `${target.folder}/front-1.jpg` });
+    assert.deepEqual(await t.user.rpc('my_id_document'), { idType: 'AADHAAR', idMasked: 'XXXX XXXX 1234', hasFront: true, hasBack: false });
+    assert.equal(await t.user.rpc('my_id_view_path', { p_side: 'front' }), `${target.folder}/front-1.jpg`);
+    const inbox = await owner.rpc('my_notifications', {});
+    assert.ok(inbox.items.some((n) => n.type === 'ID_UPLOADED'));
     const detail = await owner.rpc('get_tenant', { p_id: t.tenantId });
     assert.equal(detail.idMasked, 'XXXX XXXX 1234');
     assert.deepEqual(detail.idDocuments, { front: true, back: false });
     assert.equal(await owner.rpc('id_document_view_path', { p_tenant_id: t.tenantId, p_side: 'front' }), `${target.folder}/front-1.jpg`);
-    await activate(t);
     await rejects(t.user.rpc('id_document_view_path', { p_tenant_id: t.tenantId, p_side: 'front' }), 403);
 
     await owner.rpc('checkout_tenant', { p_id: t.tenantId, p_checkout_date: addDays(todayIst(), 0) });
@@ -202,6 +208,17 @@ describe('tenants', () => {
     assert.deepEqual(due, [{ tenantId: t.tenantId, paths: [`${target.folder}/front-1.jpg`] }]);
     await service.rpc('svc_clear_id_documents', { p_tenant_id: t.tenantId });
     assert.deepEqual((await owner.rpc('get_tenant', { p_id: t.tenantId })).idDocuments, { front: false, back: false });
+  });
+
+  it('removes an empty bed, refuses an occupied one or one with past tenants', async () => {
+    const { owner, beds } = await ownerWithRoom(3);
+    await owner.rpc('delete_bed', { p_bed_id: beds[2].id });
+    const t = await inviteTenant(owner, { bedId: beds[0].id, joiningDate: todayIst() });
+    await rejects(owner.rpc('delete_bed', { p_bed_id: beds[0].id }), 409, 'BED_OCCUPIED');
+    await owner.rpc('checkout_tenant', { p_id: t.tenantId, p_checkout_date: todayIst() });
+    await rejects(owner.rpc('delete_bed', { p_bed_id: beds[0].id }), 409, 'BED_IN_USE');
+    const other = await ownerWithRoom(1);
+    await rejects(other.owner.rpc('delete_bed', { p_bed_id: beds[0].id }), 404);
   });
 });
 

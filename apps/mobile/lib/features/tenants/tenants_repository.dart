@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show HttpMethod;
-import 'package:http/http.dart' as http;
 
 import '../../core/backend.dart';
 import '../../core/providers.dart';
@@ -24,8 +23,8 @@ class TenantsRepository {
   Future<TenantDetail> get(String id) async =>
       TenantDetail.fromJson(await api.rpc<Map<String, dynamic>>('get_tenant', {'p_id': id}));
 
-  /// Creates the tenant's login (Supabase emails them an invite link) and their stay, in the invite-tenant
-  /// Edge Function.
+  /// Creates the tenant's login and their stay in the invite-tenant Edge Function. The invite email goes out
+  /// in the background; the tenant uploads their own Aadhaar after signing in.
   Future<TenantDetail> create({
     required String fullName,
     required String phone,
@@ -33,7 +32,6 @@ class TenantsRepository {
     required String bedId,
     required int monthlyRentPaise,
     required DateTime joiningDate,
-    String? idLast4,
   }) async {
     final res = await api.function('invite-tenant', body: {
       'fullName': fullName,
@@ -42,16 +40,8 @@ class TenantsRepository {
       'bedId': bedId,
       'monthlyRentPaise': monthlyRentPaise,
       'joiningDate': _day.format(joiningDate),
-      if (idLast4 != null && idLast4.isNotEmpty) ...{'idType': 'AADHAAR', 'idLast4': idLast4},
     });
     return TenantDetail.fromJson(res as Map<String, dynamic>);
-  }
-
-  /// Uploads one side of the ID through the id-document Edge Function (the storage bucket itself is closed
-  /// to the app).
-  Future<void> uploadIdDocument(String tenantId, String side, String path) async {
-    final file = await http.MultipartFile.fromPath('file', path);
-    await api.function('id-document', query: {'tenantId': tenantId, 'side': side}, files: [file]);
   }
 
   /// A link that works for 5 minutes. Viewing is audited.

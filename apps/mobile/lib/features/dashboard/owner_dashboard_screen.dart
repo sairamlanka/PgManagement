@@ -52,7 +52,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             Row(children: [
               Expanded(child: Text('Pending rent', style: Theme.of(context).textTheme.titleMedium)),
-              Text('${d.pendingTenants.length} tenants'),
+              Text('${d.pendingTenants.length} tenants', style: Theme.of(context).textTheme.bodySmall),
             ]),
             const SizedBox(height: 8),
             if (d.pendingTenants.isEmpty)
@@ -80,38 +80,36 @@ class _CollectionCard extends StatelessWidget {
     final ratio = total == 0 ? 0.0 : d.collectedPaise / total;
     final month = DateFormat('MMMM yyyy').format(DateTime.parse('${d.period}-01'));
     final text = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Rent for $month', style: text.titleSmall),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Collected', style: text.bodySmall),
-                Text(formatRupees(d.collectedPaise), style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.available)),
-              ]),
-            ),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('Pending', style: text.bodySmall),
-                Text(formatRupees(d.pendingPaise), style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.overdue)),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 10,
-              color: AppColors.available,
-              backgroundColor: AppColors.overdue.withValues(alpha: 0.2),
-            ),
-          ),
-        ]),
+    const white = Colors.white;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: AppColors.heroGradient,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [BoxShadow(color: AppColors.brand.withValues(alpha: 0.3), blurRadius: 20, offset: const Offset(0, 8))],
       ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Rent collected · $month', style: text.bodyMedium?.copyWith(color: Colors.white70)),
+        const SizedBox(height: 6),
+        Text(formatRupees(d.collectedPaise), style: text.headlineMedium?.copyWith(color: white, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 16),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 8,
+            color: const Color(0xFF86EFAC),
+            backgroundColor: Colors.white.withValues(alpha: 0.2),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          Text('${(ratio * 100).round()}% collected', style: text.bodySmall?.copyWith(color: Colors.white70)),
+          const Spacer(),
+          Text('Pending ', style: text.bodySmall?.copyWith(color: Colors.white70)),
+          Text(formatRupees(d.pendingPaise), style: text.titleSmall?.copyWith(color: white, fontWeight: FontWeight.w700)),
+        ]),
+      ]),
     );
   }
 }
@@ -124,13 +122,17 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).colorScheme.primary;
+    final c = color ?? AppColors.brand;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Icon(icon, color: c, size: 20),
-          Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: c, size: 18),
+          ),
+          Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           Text(label, style: Theme.of(context).textTheme.bodySmall),
         ]),
       ),
@@ -146,6 +148,11 @@ class _PendingRow extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
         title: Text(p.tenantName),
         subtitle: Text(p.place),
+        leading: CircleAvatar(
+          backgroundColor: (p.overdue ? AppColors.overdue : AppColors.pending).withValues(alpha: 0.12),
+          child: Text(p.tenantName.isEmpty ? '?' : p.tenantName[0].toUpperCase(),
+              style: TextStyle(color: p.overdue ? AppColors.overdue : AppColors.pending, fontWeight: FontWeight.w700)),
+        ),
         trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(formatRupees(p.outstandingPaise), style: const TextStyle(fontWeight: FontWeight.w700)),
           Text(

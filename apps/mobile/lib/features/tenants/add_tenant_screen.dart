@@ -8,7 +8,6 @@ import '../../core/validators.dart';
 import '../../widgets/form_scaffold.dart';
 import '../properties/properties_repository.dart';
 import '../properties/property_models.dart';
-import 'id_document_picker.dart';
 import 'tenants_repository.dart';
 
 class AddTenantScreen extends ConsumerStatefulWidget {
@@ -23,19 +22,17 @@ class _AddTenantScreenState extends ConsumerState<AddTenantScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
-  final _idLast4 = TextEditingController();
   final _rent = TextEditingController();
   String? _propertyId;
   String? _roomId;
   String? _bedId;
   DateTime _joining = DateTime.now();
-  String? _front, _back;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _email, _idLast4, _rent]) {
+    for (final c in [_name, _phone, _email, _rent]) {
       c.dispose();
     }
     super.dispose();
@@ -56,25 +53,13 @@ class _AddTenantScreenState extends ConsumerState<AddTenantScreen> {
         bedId: _bedId!,
         monthlyRentPaise: parseRupeesToPaise(_rent.text)!,
         joiningDate: _joining,
-        idLast4: _idLast4.text.trim(),
       );
-      // The tenant exists now; an upload failure shouldn't undo it, so report it and let the owner retry.
-      final failed = <String>[];
-      for (final (side, path) in [('front', _front), ('back', _back)]) {
-        if (path == null) continue;
-        try {
-          await repo.uploadIdDocument(tenant.id, side, path);
-        } catch (_) {
-          failed.add(side);
-        }
-      }
       ref.invalidate(bedBoardProvider);
       ref.invalidate(propertiesListProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(failed.isEmpty
-            ? 'Tenant added. An invitation email was sent to ${tenant.email}.'
-            : 'Tenant added, but the Aadhaar ${failed.join(' and ')} image did not upload. Try again from their profile.'),
+        content: Text('${tenant.fullName} added. An invitation is on its way to ${tenant.email}; '
+            'they will upload their Aadhaar from the app.'),
       ));
       context.pop(tenant.id);
     } catch (e) {
@@ -197,30 +182,14 @@ class _AddTenantScreenState extends ConsumerState<AddTenantScreen> {
               child: Text(DateFormat('d MMM yyyy').format(_joining)),
             ),
           ),
-          const SizedBox(height: 24),
-          Text('Aadhaar', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Ask for the masked Aadhaar (only the last 4 digits visible), downloadable free from the UIDAI website. '
-            'Images are encrypted, only you can view them, and they are deleted 90 days after check-out.',
-            style: Theme.of(context).textTheme.bodySmall,
+          const SizedBox(height: 16),
+          const InfoNote(
+            icon: Icons.verified_user_outlined,
+            text: 'The tenant gets an email to set their password, then uploads their Aadhaar from their own profile. '
+                'You will be notified when it is uploaded.',
           ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _idLast4,
-            keyboardType: TextInputType.number,
-            maxLength: 4,
-            decoration: const InputDecoration(labelText: 'Last 4 digits of Aadhaar', prefixText: 'XXXX XXXX ', counterText: ''),
-            validator: (v) => (v == null || v.isEmpty || RegExp(r'^\d{4}$').hasMatch(v)) ? null : 'Enter exactly 4 digits',
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: IdDocumentPicker(label: 'Front side', path: _front, onPicked: (p) => setState(() => _front = p))),
-            const SizedBox(width: 12),
-            Expanded(child: IdDocumentPicker(label: 'Back side', path: _back, onPicked: (p) => setState(() => _back = p))),
-          ]),
           const SizedBox(height: 24),
-          BusyButton(label: 'Add tenant and send invite', busy: _busy, onPressed: _submit),
+          BusyButton(label: 'Add tenant', busy: _busy, onPressed: _submit),
           const SizedBox(height: 24),
         ]),
       ),

@@ -1,8 +1,9 @@
-// Tenant ID images (Aadhaar etc.) in the private "id-documents" bucket. App users have no storage access at
-// all; this function checks the owner through the database first, then works with the service role.
-//   POST   ?tenantId=&side= + multipart file  upload or replace one side (JPG, PNG or PDF, 5 MB max)
-//   GET    ?tenantId=&side=                  a signed link that works for 5 minutes (audited)
-//   DELETE ?tenantId=&side=                  delete one side now
+// Tenant ID images (Aadhaar) in the private "id-documents" bucket. App users have no storage access at all;
+// this function checks the caller through the database first, then works with the service role.
+//   POST   ?side= + multipart file     tenant uploads or replaces one side of their own ID (JPG, PNG or PDF, 5 MB)
+//   GET    ?side=                      tenant: a 5-minute link to their own upload (audited)
+//   GET    ?tenantId=&side=            owner: a 5-minute link to their tenant's upload (audited)
+//   DELETE ?tenantId=&side=            owner deletes one side now
 import { adminClient, userClient } from '../_shared/supabase.ts';
 import { error, fromDb, json } from '../_shared/http.ts';
 
@@ -24,24 +25,22 @@ Deno.serve(async (req) => {
   if (req.method === 'POST') {
     const form = await req.formData().catch(() => null);
     const q = new URL(req.url).searchParams;
-    const tenantId = q.get('tenantId') ?? form?.get('tenantId')?.toString();
     const side = q.get('side') ?? form?.get('side')?.toString() ?? '';
     const file = form?.get('file');
-    if (!tenantId || !['front', 'back'].includes(side)) return error('INVALID_INPUT', 'tenantId and side (front or back) are required');
+    if (!['front', 'back'].includes(side)) return error('INVALID_INPUT', 'side (front or back) is required');
     if (!(file instanceof File)) return error('FILE_REQUIRED', 'Choose a photo or PDF to upload');
     if (file.size > MAX_BYTES) return error('FILE_TOO_LARGE', 'File must be 5 MB or smaller');
-    const target = await user.rpc('id_document_upload_target', { p_tenant_id: tenantId, p_side: side });
+    const target = await user.rpc('my_id_upload_target', { p_side: side });
     if (target.error) return fromDb(target.error);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const kind = sniff(bytes);
     if (!kind) return error('FILE_TYPE', 'Only JPG, PNG or PDF files are allowed');
 
-    const folder = (target.data as { folder: string }).folder;
-    const ownerId = folder.split('/')[0];
+    const { folder, userId } = target.data as { folder: string; userId: string };
     const path = `${folder}/${side}-${crypto.randomUUID()}.${kind.ext}`;
     const up = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: kind.mime, upsert: false });
     if (up.error) return error('UPLOAD_FAILED', 'Upload failed. Try again.', 502);
-    const set = await admin.rpc('svc_set_id_document', { p_owner_id: ownerId, p_tenant_id: tenantId, p_side: side, p_path: path });
+    const set = await admin.rpc('svc_set_id_document', { p_user_id: userId, p_side: side, p_path: path });
     if (set.error) {
       await admin.storage.from(BUCKET).remove([path]);
       return fromDb(set.error);
@@ -53,10 +52,12 @@ Deno.serve(async (req) => {
   const q = new URL(req.url).searchParams;
   const tenantId = q.get('tenantId');
   const side = q.get('side') ?? '';
-  if (!tenantId || !['front', 'back'].includes(side)) return error('INVALID_INPUT', 'tenantId and side are required');
+  if (!['front', 'back'].includes(side)) return error('INVALID_INPUT', 'side (front or back) is required');
 
   if (req.method === 'GET') {
-    const path = await user.rpc('id_document_view_path', { p_tenant_id: tenantId, p_side: side });
+    const path = tenantId
+      ? await user.rpc('id_document_view_path', { p_tenant_id: tenantId, p_side: side })
+      : await user.rpc('my_id_view_path', { p_side: side });
     if (path.error) return fromDb(path.error);
     const signed = await admin.storage.from(BUCKET).createSignedUrl(path.data as string, 300);
     if (signed.error) return error('NOT_FOUND', 'Not found', 404);
@@ -64,6 +65,7 @@ Deno.serve(async (req) => {
   }
 
   if (req.method === 'DELETE') {
+    if (!tenantId) return error('INVALID_INPUT', 'tenantId is required');
     const path = await user.rpc('delete_id_document', { p_tenant_id: tenantId, p_side: side });
     if (path.error) return fromDb(path.error);
     await admin.storage.from(BUCKET).remove([path.data as string]);

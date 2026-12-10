@@ -15,7 +15,8 @@ const ANY_USER = new Set([
 ]);
 const TENANT_ONLY = new Set([
   'tenant_home', 'tenant_invoices', 'lookup_payee', 'create_payment_order', 'payment_order', 'my_payment_orders',
-  'submit_utr', 'cancel_payment_order', 'tenant_payment_history',
+  'submit_utr', 'cancel_payment_order', 'tenant_payment_history', 'my_id_document', 'set_my_id_last4',
+  'my_id_upload_target', 'my_id_view_path',
 ]);
 
 before(async () => {

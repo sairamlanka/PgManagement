@@ -109,21 +109,18 @@ class _RoomCard extends ConsumerWidget {
               BedTile(
                 bed: bed,
                 onTap: () async {
-                  final status = await pickBedStatus(context, bed);
-                  if (status == null || status == bed.status) return;
-                  try {
-                    await repo.setBedStatus(bed.id, status);
-                    onChanged();
-                  } catch (e) {
-                    if (context.mounted) showError(context, e);
-                  }
+                  if (await manageBed(context, ref, bed)) onChanged();
                 },
               ),
             SizedBox(
-              width: 72,
-              height: 72,
+              width: 76,
+              height: 76,
               child: OutlinedButton(
-                style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                style: OutlinedButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(76, 76),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
                 onPressed: () async {
                   try {
                     await repo.addBed(room.id);
