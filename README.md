@@ -1,55 +1,55 @@
 # PG Manager
 
-A mobile app for PG (paying guest) owners and tenants: one Flutter app with Owner and Tenant roles, backed by a NestJS + PostgreSQL API.
+A mobile app for PG (paying guest) owners and tenants: one Flutter app with Owner and Tenant roles, running entirely on Supabase (free plan).
 
 - Owners manage properties, rooms and beds, register tenants (email invite to set a password), and confirm rent payments.
-- Tenants see their rent and pay it, or pay for other tenants, by UPI straight to the owner's own UPI ID. No payment gateway and no commission: an invoice is marked paid only when the owner confirms the money arrived.
+- Tenants see their rent and pay it, or pay for other tenants, by UPI straight to the owner's own UPI ID. No payment gateway and no commission: a bill is marked paid only when the owner confirms the money arrived.
 
-Design package (architecture, schema, APIs, flows, screens, payments, security): https://claude.ai/artifact/ErwxB48xTTwyC8GLf3PuBt
+Design package (architecture, flows, screens, payments, security): https://claude.ai/artifact/ErwxB48xTTwyC8GLf3PuBt
 
-## Repository layout
+## How it is built
 
-```
-apps/api/      NestJS API, Prisma schema and migrations, e2e tests
-apps/mobile/   Flutter app (Android and iOS)
-infra/         docker-compose for local Postgres and Redis
-```
+| Part | Where |
+|---|---|
+| App (Android and iOS) | `apps/mobile`: Flutter, Riverpod, go_router, supabase_flutter |
+| Logins, invites, password reset | Supabase Auth |
+| Data and all business rules | Supabase Postgres: `supabase/migrations`. Tables are closed to the app; it calls database functions that check who is calling and what they own. |
+| Aadhaar and ID images | Private Supabase Storage bucket, only through the `id-document` Edge Function (5-minute links, audited) |
+| Invites, ID uploads, push and email, phone sign-in | Supabase Edge Functions: `supabase/functions` |
+| Monthly rent, reminders, clean-up | pg_cron inside the database |
+| Push notifications | Firebase Cloud Messaging (free) |
+| Emails | Supabase Auth emails and notification emails through Brevo's free plan (300 a day) |
 
-## Run the API locally
+## Deploy
 
-```bash
-docker compose -f infra/docker-compose.yml up -d
-cd apps/api
-cp .env.example .env    # set JWT_SECRET and FIELD_ENCRYPTION_KEY (openssl rand -base64 32)
-npm install
-npx prisma migrate deploy
-npm run start:dev       # http://localhost:3000/api/v1/health
-```
+See [DEPLOY.md](DEPLOY.md). Short version: apply `supabase/migrations`, deploy `supabase/functions`, set the secrets, then build the app.
 
-Tests run against a separate database (`pg_manager_test` by default, or `TEST_DATABASE_URL`):
-
-```bash
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/pg_manager_test npx prisma migrate deploy
-npm test
-```
-
-In development, emails (invites, password resets) are not sent; the API logs that a message was queued.
-
-## Run the app
+## Build the app
 
 ```bash
 cd apps/mobile
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1   # Android emulator
+flutter build apk --release     # build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Invite and reset emails link to `pgmanager://app/activate?token=...` and `pgmanager://app/reset-password?token=...`, which open the app.
+The Supabase URL and publishable key are built in (`lib/core/config.dart`), so the APK works on any network. The publishable key is meant to be public: every table is locked and each function checks the caller.
+
+## Tests
+
+```bash
+cd supabase/tests && npm install && npm test        # database: every function and security rule, on PostgreSQL 16
+cd supabase/functions && deno check */index.ts      # Edge Functions type check
+cd apps/mobile && flutter analyze && flutter test   # app
+```
+
+The database tests run the real migrations on plain PostgreSQL with a small stand-in for Supabase's auth schema (`supabase/tests/supabase-stub.sql`).
 
 ## Milestones
 
-1. Foundation: auth (register owner, login by email or mobile, refresh rotation, logout, forgot and reset password, tenant activation), schema, role-based app shells. **Done**
+1. Foundation: auth, schema, role-based app shells. **Done**
 2. Properties, rooms, beds, owner UPI ID and the bed availability board. **Done**
 3. Tenant registration with invite email and Aadhaar image upload, search, move, check-out. **Done**
 4. Monthly invoices, owner dashboard, tenant home. **Done**
 5. Direct UPI payments: UPI intent and QR, UTR submission, owner confirmation, pay for others, receipts. **Done**
-6. Notifications (inbox, push, email, rent reminders) and security hardening (S3 and SES drivers, safe access logs, route security sweep). **Done**
+6. Notifications (inbox, push, email, rent reminders) and security hardening. **Done**
+7. Moved to Supabase (free plan): Auth, Postgres functions with locked tables, Storage, Edge Functions, pg_cron. **Done**

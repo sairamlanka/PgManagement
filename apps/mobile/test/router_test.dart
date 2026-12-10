@@ -2,7 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pg_manager/features/auth/auth_models.dart';
 import 'package:pg_manager/router.dart';
 
-Me _me(UserRole role) => Me(id: '1', fullName: 'A', email: 'a@x.in', phone: '+919876543210', role: role);
+Me _me(UserRole role, {String status = 'ACTIVE'}) =>
+    Me(id: '1', fullName: 'A', email: 'a@x.in', phone: '+919876543210', role: role, status: status);
 
 void main() {
   group('redirectFor', () {
@@ -31,6 +32,15 @@ void main() {
       expect(redirectFor(tenant, '/splash'), '/tenant/home');
       expect(redirectFor(tenant, '/owner/dashboard'), '/tenant/home');
       expect(redirectFor(tenant, '/tenant/pay'), isNull);
+    });
+
+    test('an invited tenant must activate first; a reset link must set a password first', () {
+      final invited = SignedIn(_me(UserRole.tenant, status: 'INVITED'));
+      expect(redirectFor(invited, '/tenant/home'), '/activate');
+      expect(redirectFor(invited, '/activate'), isNull);
+      final recovering = SignedIn(_me(UserRole.owner), recovering: true);
+      expect(redirectFor(recovering, '/owner/dashboard'), '/reset-password');
+      expect(redirectFor(recovering, '/reset-password'), isNull);
     });
   });
 }

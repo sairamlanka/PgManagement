@@ -1,71 +1,57 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api_client.dart';
+import '../../core/backend.dart';
 import '../../core/providers.dart';
 import 'property_models.dart';
 
 class PropertiesRepository {
   PropertiesRepository(this.api);
-  final ApiClient api;
+  final Backend api;
 
-  Future<T> _guard<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } on DioException catch (e) {
-      throw ApiException.from(e);
-    }
+  Future<List<PropertySummary>> list() async {
+    final res = await api.rpc<List<dynamic>>('list_properties');
+    return res.map((j) => PropertySummary.fromJson(j as Map<String, dynamic>)).toList();
   }
 
-  Future<List<PropertySummary>> list() => _guard(() async {
-        final res = await api.dio.get<List<dynamic>>('/owner/properties');
-        return res.data!.map((j) => PropertySummary.fromJson(j as Map<String, dynamic>)).toList();
-      });
+  Future<PropertyDetail> get(String id) async =>
+      PropertyDetail.fromJson(await api.rpc<Map<String, dynamic>>('get_property', {'p_id': id}));
 
-  Future<PropertyDetail> get(String id) => _guard(() async {
-        final res = await api.dio.get<Map<String, dynamic>>('/owner/properties/$id');
-        return PropertyDetail.fromJson(res.data!);
-      });
+  Future<String> create({required String name, required String address, required String city, int? rentDueDay}) async {
+    final res = await api.rpc<Map<String, dynamic>>('create_property',
+        {'p_name': name, 'p_address': address, 'p_city': city, 'p_rent_due_day': rentDueDay});
+    return res['id'] as String;
+  }
 
-  Future<String> create({required String name, required String address, required String city, int? rentDueDay}) =>
-      _guard(() async {
-        final res = await api.dio.post<Map<String, dynamic>>('/owner/properties',
-            data: {'name': name, 'address': address, 'city': city, 'rentDueDay': ?rentDueDay});
-        return res.data!['id'] as String;
-      });
-
-  Future<void> setUpi(String propertyId, {required String upiVpa, required String payeeName}) => _guard(() async {
-        await api.dio.put('/owner/properties/$propertyId/upi', data: {'upiVpa': upiVpa, 'upiPayeeName': payeeName});
-      });
+  Future<void> setUpi(String propertyId, {required String upiVpa, required String payeeName}) =>
+      api.rpc('set_property_upi', {'p_id': propertyId, 'p_upi_vpa': upiVpa, 'p_upi_payee_name': payeeName});
 
   Future<void> createRoom(String propertyId, {required String roomNumber, int? floor, required int bedCount, required int rentPaise}) =>
-      _guard(() async {
-        await api.dio.post('/owner/properties/$propertyId/rooms',
-            data: {'roomNumber': roomNumber, 'floor': ?floor, 'bedCount': bedCount, 'rentPaise': rentPaise});
+      api.rpc('create_room', {
+        'p_property_id': propertyId,
+        'p_room_number': roomNumber,
+        'p_floor': floor,
+        'p_bed_count': bedCount,
+        'p_rent_paise': rentPaise,
       });
 
-  Future<void> addBed(String roomId) => _guard(() async {
-        await api.dio.post('/owner/rooms/$roomId/beds', data: <String, dynamic>{});
-      });
+  Future<void> addBed(String roomId) => api.rpc('add_bed', {'p_room_id': roomId});
 
-  Future<void> setBedStatus(String bedId, BedStatus status) => _guard(() async {
-        await api.dio.patch('/owner/beds/$bedId', data: {'status': bedStatusToApi(status)});
-      });
+  Future<void> setBedStatus(String bedId, BedStatus status) =>
+      api.rpc('update_bed', {'p_bed_id': bedId, 'p_status': bedStatusToApi(status)});
 
-  Future<BedBoard> board({String? propertyId, BedStatus? status}) => _guard(() async {
-        final res = await api.dio.get<Map<String, dynamic>>('/owner/beds', queryParameters: {
-          'propertyId': ?propertyId,
-          if (status != null) 'status': bedStatusToApi(status),
-        });
-        final d = res.data!;
-        return BedBoard(
-          BedCounts.fromJson(d['summary'] as Map<String, dynamic>),
-          (d['beds'] as List).map((b) => Bed.fromJson(b as Map<String, dynamic>)).toList(),
-        );
-      });
+  Future<BedBoard> board({String? propertyId, BedStatus? status}) async {
+    final d = await api.rpc<Map<String, dynamic>>('bed_board', {
+      'p_property_id': propertyId,
+      'p_status': status == null ? null : bedStatusToApi(status),
+    });
+    return BedBoard(
+      BedCounts.fromJson(d['summary'] as Map<String, dynamic>),
+      (d['beds'] as List).map((b) => Bed.fromJson(b as Map<String, dynamic>)).toList(),
+    );
+  }
 }
 
-final propertiesRepositoryProvider = Provider((ref) => PropertiesRepository(ref.watch(apiClientProvider)));
+final propertiesRepositoryProvider = Provider((ref) => PropertiesRepository(ref.watch(backendProvider)));
 
 final propertiesListProvider = FutureProvider.autoDispose((ref) => ref.watch(propertiesRepositoryProvider).list());
 

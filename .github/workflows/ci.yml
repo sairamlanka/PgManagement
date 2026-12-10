@@ -5,35 +5,42 @@ on:
   pull_request:
 
 jobs:
-  api:
+  database:
+    # Runs the Supabase migrations on plain PostgreSQL and tests every function and security rule.
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/api
+        working-directory: supabase/tests
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: pg_manager_test
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pg_manager_test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pg_manager_test
+      ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: apps/api/package-lock.json
-      - run: npm ci
-      - run: npx prisma migrate deploy
-      - run: npm run lint
+      - run: sudo apt-get install -y postgresql-client
+      - run: npm install
       - run: npm test
-      - run: npm audit --omit=dev --audit-level=high
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check */index.ts
 
   mobile:
     runs-on: ubuntu-latest

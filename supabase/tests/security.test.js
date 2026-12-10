@@ -1,7 +1,7 @@
 // Sweeps every table and function, so a new one can't ship without the right protection.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { activate, as, inviteTenant, ownerWithRoom, queryAs, RpcError, resetData, setupDatabase, sql, teardown, todayIst } from './harness.js';
+import { DB_URL, activate, as, inviteTenant, ownerWithRoom, queryAs, RpcError, resetData, setupDatabase, sql, teardown, todayIst } from './harness.js';
 import pg from 'pg';
 
 let owner;
@@ -35,7 +35,7 @@ after(teardown);
 
 async function callAs(role, userId, f) {
   const nulls = Array.from({ length: f.nargs }, () => 'null').join(', ');
-  const client = new pg.Client({ connectionString: process.env.TEST_DB_URL ?? 'postgresql://postgres@localhost:5432/pg_manager_supabase_test' });
+  const client = new pg.Client({ connectionString: DB_URL });
   await client.connect();
   try {
     await client.query('begin');

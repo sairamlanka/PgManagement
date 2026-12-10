@@ -19,7 +19,12 @@ String? redirectFor(AuthState auth, String location) {
   final path = Uri.parse(location).path;
   if (auth is AuthLoading) return path == '/splash' ? null : '/splash';
   if (auth is SignedOut) return _publicPaths.contains(path) ? null : '/login';
-  final role = (auth as SignedIn).me.role;
+  final signedIn = auth as SignedIn;
+  // A tenant who opened their invite link must set a password and accept the privacy notice first.
+  if (signedIn.me.status == 'INVITED') return path == '/activate' ? null : '/activate';
+  // Signed in through a password-reset link: choose a new password first.
+  if (signedIn.recovering) return path == '/reset-password' ? null : '/reset-password';
+  final role = signedIn.me.role;
   final home = role == UserRole.owner ? '/owner/dashboard' : '/tenant/home';
   final ownArea = role == UserRole.owner ? '/owner/' : '/tenant/';
   if (path.startsWith(ownArea)) return null;
@@ -44,14 +49,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register-owner', builder: (_, _) => const RegisterOwnerScreen()),
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
-      // Deep links from emails: pgmanager://app/reset-password?token=... and /activate?token=...
+      // Deep links from emails: pgmanager://app/reset-password and /activate (Supabase adds the session to the link).
       GoRoute(
         path: '/reset-password',
-        builder: (_, s) => SetPasswordScreen(token: s.uri.queryParameters['token'] ?? '', mode: SetPasswordMode.reset),
+        builder: (_, _) => const SetPasswordScreen(mode: SetPasswordMode.reset),
       ),
       GoRoute(
         path: '/activate',
-        builder: (_, s) => SetPasswordScreen(token: s.uri.queryParameters['token'] ?? '', mode: SetPasswordMode.activate),
+        builder: (_, _) => const SetPasswordScreen(mode: SetPasswordMode.activate),
       ),
       ownerShellRoute(),
       tenantShellRoute(),

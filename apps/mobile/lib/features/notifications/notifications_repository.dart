@@ -1,7 +1,6 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api_client.dart';
+import '../../core/backend.dart';
 import '../../core/providers.dart';
 
 class AppNotification {
@@ -61,56 +60,30 @@ class NotificationsPage {
 }
 
 class NotificationsRepository {
-  NotificationsRepository(this._dio);
-  final Dio _dio;
+  NotificationsRepository(this.api);
+  final Backend api;
 
-  Future<T> _guard<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } on DioException catch (e) {
-      throw ApiException.from(e);
-    }
+  Future<NotificationsPage> list() async {
+    final res = await api.rpc<Map<String, dynamic>>('my_notifications', {'p_limit': 50});
+    final items = (res['items'] as List).cast<Map<String, dynamic>>().map(AppNotification.fromJson).toList();
+    return NotificationsPage(res['unread'] as int, items);
   }
 
-  Future<NotificationsPage> list() => _guard(() async {
-    final res = await _dio.get<Map<String, dynamic>>(
-      '/notifications',
-      queryParameters: {'limit': 50},
-    );
-    final items = (res.data!['items'] as List)
-        .cast<Map<String, dynamic>>()
-        .map(AppNotification.fromJson)
-        .toList();
-    return NotificationsPage(res.data!['unread'] as int, items);
-  });
+  Future<int> unreadCount() async => (await api.rpc<Map<String, dynamic>>('unread_notification_count'))['unread'] as int;
 
-  Future<int> unreadCount() => _guard(() async {
-    final res = await _dio.get<Map<String, dynamic>>(
-      '/notifications/unread-count',
-    );
-    return res.data!['unread'] as int;
-  });
+  Future<void> markRead(String id) => api.rpc('mark_notification_read', {'p_id': id});
 
-  Future<void> markRead(String id) =>
-      _guard(() => _dio.post<void>('/notifications/$id/read'));
-
-  Future<void> markAllRead() =>
-      _guard(() => _dio.post<void>('/notifications/read-all'));
+  Future<void> markAllRead() => api.rpc('mark_all_notifications_read');
 
   /// Called once Firebase gives the app a device token; the server keeps it for this user only.
-  Future<void> registerDevice(String fcmToken, String platform) => _guard(
-    () => _dio.post<void>(
-      '/devices',
-      data: {'fcmToken': fcmToken, 'platform': platform},
-    ),
-  );
+  Future<void> registerDevice(String fcmToken, String platform) =>
+      api.rpc('register_device', {'p_fcm_token': fcmToken, 'p_platform': platform});
 
-  Future<void> removeDevice(String fcmToken) =>
-      _guard(() => _dio.delete<void>('/devices', data: {'fcmToken': fcmToken}));
+  Future<void> removeDevice(String fcmToken) => api.rpc('remove_device', {'p_fcm_token': fcmToken});
 }
 
 final notificationsRepositoryProvider = Provider<NotificationsRepository>(
-  (ref) => NotificationsRepository(ref.watch(apiClientProvider).dio),
+  (ref) => NotificationsRepository(ref.watch(backendProvider)),
 );
 
 final notificationsProvider = FutureProvider.autoDispose<NotificationsPage>(

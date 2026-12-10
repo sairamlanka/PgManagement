@@ -47,7 +47,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       return const FormScaffold(
         title: 'Check your email',
         subtitle: 'If an account exists for that email or mobile number, we sent a link to reset your password. '
-            'It works once and expires in 30 minutes.',
+            'It works once and expires in an hour.',
         showBack: true,
         children: [],
       );

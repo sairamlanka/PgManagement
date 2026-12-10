@@ -21,7 +21,7 @@ class IdDocumentPicker extends StatelessWidget {
       ),
     );
     if (source == null) return;
-    final file = await ImagePicker().pickImage(source: source, maxWidth: 2000, maxHeight: 2000, imageQuality: 85);
+    final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
     onPicked(file?.path);
   }
 

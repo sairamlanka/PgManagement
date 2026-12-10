@@ -1,6 +1,6 @@
 // Tenant ID images (Aadhaar etc.) in the private "id-documents" bucket. App users have no storage access at
 // all; this function checks the owner through the database first, then works with the service role.
-//   POST   multipart {tenantId, side, file}  upload or replace one side (JPG, PNG or PDF, 5 MB max)
+//   POST   ?tenantId=&side= + multipart file  upload or replace one side (JPG, PNG or PDF, 5 MB max)
 //   GET    ?tenantId=&side=                  a signed link that works for 5 minutes (audited)
 //   DELETE ?tenantId=&side=                  delete one side now
 import { adminClient, userClient } from '../_shared/supabase.ts';
@@ -23,8 +23,9 @@ Deno.serve(async (req) => {
 
   if (req.method === 'POST') {
     const form = await req.formData().catch(() => null);
-    const tenantId = form?.get('tenantId')?.toString();
-    const side = form?.get('side')?.toString() ?? '';
+    const q = new URL(req.url).searchParams;
+    const tenantId = q.get('tenantId') ?? form?.get('tenantId')?.toString();
+    const side = q.get('side') ?? form?.get('side')?.toString() ?? '';
     const file = form?.get('file');
     if (!tenantId || !['front', 'back'].includes(side)) return error('INVALID_INPUT', 'tenantId and side (front or back) are required');
     if (!(file instanceof File)) return error('FILE_REQUIRED', 'Choose a photo or PDF to upload');

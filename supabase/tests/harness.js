@@ -10,7 +10,7 @@ import pg from 'pg';
 const here = dirname(fileURLToPath(import.meta.url));
 const ADMIN_URL = process.env.ADMIN_DATABASE_URL ?? 'postgresql://postgres@localhost:5432/postgres';
 const DB = process.env.TEST_DB ?? 'pg_manager_supabase_test';
-const DB_URL = ADMIN_URL.replace(/\/[^/]*$/, `/${DB}`);
+export const DB_URL = ADMIN_URL.replace(/\/[^/]*$/, `/${DB}`);
 
 // Bigint columns come back as numbers in JSON; keep plain numbers for counts too.
 pg.types.setTypeParser(20, (v) => Number(v));

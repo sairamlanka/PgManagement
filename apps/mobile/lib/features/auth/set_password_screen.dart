@@ -5,14 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/validators.dart';
 import '../../widgets/form_scaffold.dart';
 import 'auth_controller.dart';
-import 'auth_repository.dart';
+import 'auth_models.dart';
 
 enum SetPasswordMode { activate, reset }
 
-/// Used for both the tenant invite link (activate) and the password reset link.
+/// Opened from the tenant invite email (activate) or a password-reset email (reset). The link itself signs the
+/// user in for this purpose only; this screen sets their password.
 class SetPasswordScreen extends ConsumerStatefulWidget {
-  const SetPasswordScreen({super.key, required this.token, required this.mode});
-  final String token;
+  const SetPasswordScreen({super.key, required this.mode});
   final SetPasswordMode mode;
 
   @override
@@ -26,24 +26,8 @@ class _SetPasswordScreenState extends ConsumerState<SetPasswordScreen> {
   bool _consent = false;
   bool _busy = false;
   String? _error;
-  Map<String, dynamic>? _invite;
 
   bool get _isInvite => widget.mode == SetPasswordMode.activate;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_isInvite) _loadInvite();
-  }
-
-  Future<void> _loadInvite() async {
-    try {
-      final data = await ref.read(authRepositoryProvider).inviteDetails(widget.token);
-      if (mounted) setState(() => _invite = data);
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    }
-  }
 
   @override
   void dispose() {
@@ -63,14 +47,13 @@ class _SetPasswordScreenState extends ConsumerState<SetPasswordScreen> {
       _error = null;
     });
     try {
+      final auth = ref.read(authControllerProvider.notifier);
       if (_isInvite) {
-        await ref.read(authControllerProvider.notifier).activate(widget.token, _password.text);
+        await auth.activate(_password.text);
       } else {
-        await ref.read(authRepositoryProvider).resetPassword(widget.token, _password.text);
+        await auth.finishRecovery(_password.text);
         if (!mounted) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Password updated. Sign in with your new password.')));
-        context.go('/login');
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password updated.')));
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -81,12 +64,23 @@ class _SetPasswordScreenState extends ConsumerState<SetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final property = _invite?['propertyName'] as String?;
+    final auth = ref.watch(authControllerProvider);
+    final me = auth is SignedIn ? auth.me : null;
+    if (me == null) {
+      return FormScaffold(
+        title: _isInvite ? 'Activate your account' : 'Reset password',
+        subtitle: _isInvite
+            ? 'Open the link in the invite email from your PG owner on this phone. It signs you in so you can set a password.'
+            : 'Open the reset link from your email on this phone. If it has expired, ask for a new one.',
+        showBack: true,
+        children: [
+          if (!_isInvite) OutlinedButton(onPressed: () => context.go('/forgot-password'), child: const Text('Send a new link')),
+        ],
+      );
+    }
     return FormScaffold(
-      title: _isInvite ? 'Welcome${_invite != null ? ', ${_invite!['fullName']}' : ''}' : 'Choose a new password',
-      subtitle: _isInvite
-          ? 'Set a password to activate your account${property != null ? ' at $property' : ''}.'
-          : 'Signing in again will be required on all your devices.',
+      title: _isInvite ? 'Welcome, ${me.fullName.split(' ').first}' : 'Choose a new password',
+      subtitle: _isInvite ? 'Set a password to activate your account.' : 'Use at least 10 characters.',
       children: [
         Form(
           key: _form,

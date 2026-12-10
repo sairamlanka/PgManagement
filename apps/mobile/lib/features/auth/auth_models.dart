@@ -9,6 +9,7 @@ class Me {
     required this.email,
     required this.phone,
     required this.role,
+    this.status = 'ACTIVE',
     this.businessName,
     this.tenantCode,
   });
@@ -18,6 +19,9 @@ class Me {
   final String email;
   final String phone;
   final UserRole role;
+
+  /// ACTIVE, or INVITED for a tenant who still has to set a password and accept the privacy notice.
+  final String status;
   final String? businessName;
   final String? tenantCode;
 
@@ -27,6 +31,7 @@ class Me {
         email: j['email'] as String,
         phone: j['phone'] as String,
         role: roleFromApi(j['role'] as String),
+        status: j['status'] as String? ?? 'ACTIVE',
         businessName: j['businessName'] as String?,
         tenantCode: j['tenantCode'] as String?,
       );
@@ -45,6 +50,9 @@ class SignedOut extends AuthState {
 }
 
 class SignedIn extends AuthState {
-  const SignedIn(this.me);
+  const SignedIn(this.me, {this.recovering = false});
   final Me me;
+
+  /// Signed in through a password-reset link: must choose a new password first.
+  final bool recovering;
 }

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,13 +38,20 @@ class _RegisterOwnerScreenState extends ConsumerState<RegisterOwnerScreen> {
       _error = null;
     });
     try {
-      await ref.read(authControllerProvider.notifier).registerOwner(
+      final signedIn = await ref.read(authControllerProvider.notifier).registerOwner(
             fullName: _name.text.trim(),
             businessName: _business.text.trim(),
             email: _email.text.trim(),
             phone: _phone.text.trim(),
             password: _password.text,
           );
+      if (!signedIn && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Account created. Open the link we emailed you to confirm it, then sign in.'),
+          duration: Duration(seconds: 8),
+        ));
+        context.go('/login');
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {

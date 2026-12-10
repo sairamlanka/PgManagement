@@ -1,35 +1,39 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/api_client.dart';
+import '../../core/backend.dart';
+import '../../core/config.dart';
 import '../../core/providers.dart';
-import '../../core/token_store.dart';
 import 'auth_models.dart';
 
+/// Sign-in and accounts through Supabase Auth. Sessions are kept in secure storage (see SecureSessionStorage).
 class AuthRepository {
-  AuthRepository(this.api, this.tokens);
+  AuthRepository(this.backend);
 
-  final ApiClient api;
-  final TokenStore tokens;
+  final Backend backend;
+  GoTrueClient get _auth => backend.client.auth;
 
   Future<T> _guard<T>(Future<T> Function() call) async {
     try {
       return await call();
-    } on DioException catch (e) {
+    } catch (e) {
       throw ApiException.from(e);
     }
   }
 
-  Future<void> _saveTokens(Map<String, dynamic> data) =>
-      tokens.save(accessToken: data['accessToken'] as String, refreshToken: data['refreshToken'] as String);
-
+  /// Email, or Indian mobile number (looked up on the server so emails are never revealed).
   Future<void> login(String identifier, String password) => _guard(() async {
-        final res = await api.dio.post<Map<String, dynamic>>('/auth/login',
-            data: {'identifier': identifier.trim(), 'password': password}, options: api.public);
-        await _saveTokens(res.data!);
+        final id = identifier.trim();
+        if (id.contains('@')) {
+          await _auth.signInWithPassword(email: id.toLowerCase(), password: password);
+          return;
+        }
+        final res = await backend.function('phone-login', body: {'phone': id, 'password': password}) as Map;
+        await _auth.setSession(res['refreshToken'] as String);
       });
 
-  Future<void> registerOwner({
+  /// Returns false when Supabase wants the email confirmed before the first sign-in.
+  Future<bool> registerOwner({
     required String fullName,
     required String email,
     required String phone,
@@ -37,52 +41,56 @@ class AuthRepository {
     String? businessName,
   }) =>
       _guard(() async {
-        final res = await api.dio.post<Map<String, dynamic>>('/auth/register-owner',
-            data: {
-              'fullName': fullName,
-              'email': email,
-              'phone': phone,
-              'password': password,
-              if (businessName != null && businessName.isNotEmpty) 'businessName': businessName,
-            },
-            options: api.public);
-        await _saveTokens(res.data!);
+        final res = await _auth.signUp(
+          email: email.trim().toLowerCase(),
+          password: password,
+          emailRedirectTo: '${AppConfig.appLinkBase}/login',
+          data: {
+            'full_name': fullName.trim(),
+            'phone': phone.trim(),
+            if (businessName != null && businessName.trim().isNotEmpty) 'business_name': businessName.trim(),
+          },
+        );
+        return res.session != null;
       });
 
-  Future<Me> me() => _guard(() async {
-        final res = await api.dio.get<Map<String, dynamic>>('/me');
-        return Me.fromJson(res.data!);
+  Future<Me> me() async => Me.fromJson(await backend.rpc<Map<String, dynamic>>('me'));
+
+  /// Sends a reset link to the account's email. Accepts email or mobile number; the reply never says whether
+  /// an account exists.
+  Future<void> forgotPassword(String identifier) =>
+      _guard(() async => backend.function('forgot-password', body: {'identifier': identifier.trim()}));
+
+  /// After opening a reset link (the link signs the user in for this one purpose).
+  Future<void> setNewPassword(String password) => _guard(() async {
+        await _auth.updateUser(UserAttributes(password: password));
       });
 
-  Future<void> forgotPassword(String identifier) => _guard(() async {
-        await api.dio.post('/auth/forgot-password', data: {'identifier': identifier.trim()}, options: api.public);
-      });
-
-  Future<void> resetPassword(String token, String password) => _guard(() async {
-        await api.dio.post('/auth/reset-password', data: {'token': token, 'password': password}, options: api.public);
-      });
-
-  Future<Map<String, dynamic>> inviteDetails(String token) => _guard(() async {
-        final res = await api.dio
-            .get<Map<String, dynamic>>('/auth/invite', queryParameters: {'token': token}, options: api.public);
-        return res.data!;
-      });
-
-  Future<void> activate(String token, String password) => _guard(() async {
-        final res = await api.dio.post<Map<String, dynamic>>('/auth/activate',
-            data: {'token': token, 'password': password, 'acceptPrivacyNotice': true}, options: api.public);
-        await _saveTokens(res.data!);
+  /// Tenant opened the invite link: set a password and accept the privacy notice.
+  Future<Me> activate(String password) => _guard(() async {
+        await _auth.updateUser(UserAttributes(password: password));
+        return Me.fromJson(await backend.rpc<Map<String, dynamic>>('activate_account', {'p_accept_privacy_notice': true}));
       });
 
   Future<void> logout() async {
     try {
-      await api.dio.post('/auth/logout');
+      await _auth.signOut();
     } catch (_) {
       // Signing out locally must work even offline.
     }
-    await tokens.clear();
   }
+
+  bool get hasSession => _auth.currentSession != null;
+  Stream<AuthEvent> get changes => _auth.onAuthStateChange.map((s) => AuthEvent(s.event));
 }
 
-final authRepositoryProvider =
-    Provider<AuthRepository>((ref) => AuthRepository(ref.watch(apiClientProvider), ref.watch(tokenStoreProvider)));
+/// Just the Supabase auth event, so the controller doesn't depend on Supabase types.
+class AuthEvent {
+  AuthEvent(this.event);
+  final AuthChangeEvent event;
+  bool get isRecovery => event == AuthChangeEvent.passwordRecovery;
+  bool get isSignedOut => event == AuthChangeEvent.signedOut;
+  bool get isSignedIn => event == AuthChangeEvent.signedIn || event == AuthChangeEvent.initialSession;
+}
+
+final authRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepository(ref.watch(backendProvider)));
