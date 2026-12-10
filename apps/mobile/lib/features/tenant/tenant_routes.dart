@@ -2,6 +2,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/role_shell.dart';
+import '../payments/pay_rent_screen.dart';
+import '../payments/payment_history_screen.dart';
+import '../payments/payment_order_screen.dart';
 import '../profile/profile_screen.dart';
 import '../tenant_home/tenant_home_screen.dart';
 
@@ -21,16 +24,14 @@ StatefulShellRoute tenantShellRoute() => StatefulShellRoute.indexedStack(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/tenant/pay',
-            builder: (_, _) => const PlannedScreen(
-                title: 'Pay Rent', icon: Icons.currency_rupee, description: 'Pay your rent, or rent for others, by UPI.'),
+            builder: (_, _) => const PayRentScreen(),
+            routes: [
+              GoRoute(path: 'order/:id', builder: (_, s) => PaymentOrderScreen(orderId: s.pathParameters['id']!)),
+            ],
           ),
         ]),
         StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/tenant/history',
-            builder: (_, _) => const PlannedScreen(
-                title: 'Payment history', icon: Icons.receipt_long, description: 'Payments and receipts.'),
-          ),
+          GoRoute(path: '/tenant/history', builder: (_, _) => const PaymentHistoryScreen()),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(path: '/tenant/profile', builder: (_, _) => const ProfileScreen()),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/role_shell.dart';
 import '../dashboard/owner_dashboard_screen.dart';
+import '../payments/owner_payments_screen.dart';
 import '../profile/profile_screen.dart';
 import '../properties/bed_board_screen.dart';
 import '../properties/properties_screen.dart';
@@ -63,11 +64,7 @@ StatefulShellRoute ownerShellRoute() => StatefulShellRoute.indexedStack(
           ),
         ]),
         StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/owner/payments',
-            builder: (_, _) => const PlannedScreen(
-                title: 'Payments', icon: Icons.payments, description: 'Confirm UPI payments and see collections.'),
-          ),
+          GoRoute(path: '/owner/payments', builder: (_, _) => const OwnerPaymentsScreen()),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(path: '/owner/profile', builder: (_, _) => const ProfileScreen()),

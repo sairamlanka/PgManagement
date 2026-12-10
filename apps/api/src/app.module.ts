@@ -16,6 +16,7 @@ import { StorageModule } from './storage/storage.module';
 import { TenantsModule } from './tenants/tenants.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { JobsModule } from './jobs/jobs.module';
+import { PaymentsModule } from './payments/payments.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
@@ -42,6 +43,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     TenantsModule,
     InvoicesModule,
     DashboardModule,
+    PaymentsModule,
     JobsModule,
   ],
   controllers: [HealthController],
