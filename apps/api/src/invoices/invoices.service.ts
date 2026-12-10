@@ -3,6 +3,8 @@ import { InvoiceStatus, Prisma } from '@prisma/client';
 import { randomInt } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { PERIOD_RULE, periodBounds, periodOf } from '../common/period';
+import { NotificationsService } from '../notifications/notifications.service';
+import { formatPaise, periodLabel, shortDate } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
 
 const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -53,7 +55,11 @@ export function shapeInvoice(i: InvoiceRow) {
 export class InvoicesService {
   private readonly logger = new Logger('Invoices');
 
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   readonly include = {
     tenant: { include: { user: true } },
@@ -96,6 +102,13 @@ export class InvoicesService {
           },
         });
         created++;
+        await this.notifications.notify(t.tenant.userId, {
+          type: 'invoice.generated',
+          title: `Rent for ${periodLabel(period)}`,
+          body: `${formatPaise(amount)} is due on ${shortDate(dueDate)} at ${t.bed.room.property.name}.`,
+          data: { period },
+          email: true,
+        });
       } catch (e) {
         // Another run created it first; that's fine.
         if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;

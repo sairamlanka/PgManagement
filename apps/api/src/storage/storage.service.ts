@@ -1,55 +1,50 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createHmac } from 'crypto';
-import { promises as fs } from 'fs';
-import { join } from 'path';
 import { decryptField, encryptField, randomToken, safeEqual } from '../common/crypto.util';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { AllowedMime } from './file-type';
+import { BlobStore, LocalBlobStore, S3BlobStore } from './blob-store';
 
 export interface StoredObject {
   key: string;
 }
 
 /**
- * Private document storage. Files are encrypted with AES-256-GCM before they touch disk and stored under
- * random, unguessable keys outside any web root. Access is only through short-lived signed links.
- *
- * This local-disk driver is for development and single-server deployments. In production, swap in an
- * S3 driver (private bucket, SSE-KMS, pre-signed GET URLs) behind the same interface.
+ * Private document storage. Files are encrypted with AES-256-GCM before they leave this process and stored
+ * under random, unguessable keys, on local disk or in a private S3 bucket (STORAGE_DRIVER). They are never
+ * served from a public URL: access is only through short-lived signed links checked by this API.
  */
 @Injectable()
 export class StorageService {
-  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  private readonly store: BlobStore;
 
-  private path(key: string) {
+  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {
+    this.store =
+      config.storage.driver === 's3'
+        ? new S3BlobStore(config.storage.bucket!, config.storage.region!, config.storage.kmsKeyId)
+        : new LocalBlobStore(config.storage.dir);
+  }
+
+  private checkKey(key: string) {
     if (!/^[A-Za-z0-9_-]{20,}$/.test(key)) throw new Error('Invalid storage key');
-    return join(this.config.storageDir, key);
+    return key;
   }
 
   async put(data: Buffer, mime: AllowedMime): Promise<StoredObject> {
-    await fs.mkdir(this.config.storageDir, { recursive: true, mode: 0o700 });
     const key = randomToken(24);
     const payload = encryptField(JSON.stringify({ mime, data: data.toString('base64') }), this.config.fieldEncryptionKey);
-    await fs.writeFile(this.path(key), payload, { mode: 0o600, flag: 'wx' });
+    await this.store.put(key, payload);
     return { key };
   }
 
   async get(key: string): Promise<{ mime: AllowedMime; data: Buffer }> {
-    const payload = await fs.readFile(this.path(key), 'utf8');
+    const payload = await this.store.get(this.checkKey(key));
     const { mime, data } = JSON.parse(decryptField(payload, this.config.fieldEncryptionKey));
     return { mime, data: Buffer.from(data, 'base64') };
   }
 
-  /** Overwrites then removes the file so the ciphertext doesn't linger. */
   async delete(key: string): Promise<void> {
-    const p = this.path(key);
-    try {
-      const { size } = await fs.stat(p);
-      await fs.writeFile(p, Buffer.alloc(size));
-      await fs.unlink(p);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-    }
+    await this.store.delete(this.checkKey(key));
   }
 
   /** Signed, expiring token for a single object: key.expiry.signature (base64url). */

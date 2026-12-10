@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../notifications/notifications_screen.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../widgets/async_view.dart';
@@ -30,7 +31,10 @@ class TenantHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final home = ref.watch(tenantHomeProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
+      appBar: AppBar(
+        title: const Text('Home'),
+        actions: const [NotificationBell(path: '/tenant/home/notifications')],
+      ),
       body: AsyncView(
         value: home,
         onRetry: () => ref.invalidate(tenantHomeProvider),

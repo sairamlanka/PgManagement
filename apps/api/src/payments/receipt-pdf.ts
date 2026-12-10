@@ -1,3 +1,4 @@
+import { formatPaise } from '../common/money';
 import PDFDocument from 'pdfkit';
 
 export interface ReceiptPdfData {
@@ -16,15 +17,7 @@ export interface ReceiptPdfData {
   paidBy: string | null;
 }
 
-const fmt = (paise: bigint) => {
-  const rupees = paise / 100n;
-  const p = paise % 100n;
-  const s = rupees.toString();
-  // Indian digit grouping: 1,00,000
-  const last3 = s.slice(-3);
-  const rest = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
-  return `Rs. ${rest ? `${rest},` : ''}${last3}${p ? `.${String(p).padStart(2, '0')}` : ''}`;
-};
+const fmt = (paise: bigint) => formatPaise(paise, 'Rs. '); // the built-in PDF font has no rupee sign
 
 export function renderReceiptPdf(d: ReceiptPdfData): Promise<Buffer> {
   return new Promise((resolve, reject) => {

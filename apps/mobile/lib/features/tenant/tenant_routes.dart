@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../notifications/notifications_screen.dart';
 import '../../widgets/role_shell.dart';
 import '../payments/pay_rent_screen.dart';
 import '../payments/payment_history_screen.dart';
@@ -19,7 +20,11 @@ StatefulShellRoute tenantShellRoute() => StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => RoleShell(shell: shell, tabs: tenantTabs),
       branches: [
         StatefulShellBranch(routes: [
-          GoRoute(path: '/tenant/home', builder: (_, _) => const TenantHomeScreen()),
+          GoRoute(
+            path: '/tenant/home',
+            builder: (_, _) => const TenantHomeScreen(),
+            routes: [GoRoute(path: 'notifications', builder: (_, _) => const NotificationsScreen(owner: false))],
+          ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(

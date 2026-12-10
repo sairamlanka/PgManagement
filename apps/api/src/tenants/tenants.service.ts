@@ -11,6 +11,8 @@ import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PropertiesService } from '../properties/properties.service';
 import { MAX_ID_FILE_BYTES, sniffMime } from '../storage/file-type';
+import { NotificationsService } from '../notifications/notifications.service';
+import { shortDate } from '../common/money';
 import { StorageService } from '../storage/storage.service';
 import { CheckoutDto, CreateTenantDto, MoveTenantDto, TenantQueryDto, UpdateTenantDto } from './dto/tenants.dto';
 
@@ -40,6 +42,7 @@ export class TenantsService {
     private readonly storage: StorageService,
     private readonly invoices: InvoicesService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+      private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -143,6 +146,10 @@ export class TenantsService {
     return tenants.map((t) => this.summary(t));
   }
 
+  private async userIdOf(tenantId: string) {
+    return (await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { userId: true } })).userId;
+  }
+
   async detail(ownerId: string, tenantId: string) {
     const t = await this.prisma.tenant.findFirst({
       where: { id: tenantId, ownerId },
@@ -219,7 +226,15 @@ export class TenantsService {
         tx,
       );
     });
-    return this.detail(ownerId, tenantId);
+    const detail = await this.detail(ownerId, tenantId);
+    const now = detail.history[0];
+    await this.notifications.notify(await this.userIdOf(tenantId), {
+      type: 'tenant.moved',
+      title: 'Your bed has changed',
+      body: `You've been moved to room ${now.roomNumber}, bed ${now.bedLabel} at ${now.propertyName}.`,
+      data: { tenancyId: now.tenancyId },
+    });
+    return detail;
   }
 
   /** Ends the tenancy, frees the bed and schedules ID images for deletion. Dues and receipts stay visible. */
@@ -245,6 +260,12 @@ export class TenantsService {
       );
       await this.audit.log({ actorUserId: ownerId, action: 'bed.release', entityType: 'bed', entityId: tenancy.bedId, metadata: { tenantId } }, tx);
     });
+    await this.notifications.notify(await this.userIdOf(tenantId), {
+      type: 'tenant.checked_out',
+      title: 'Check-out recorded',
+      body: `Your PG owner recorded your check-out on ${shortDate(toDate(dto.checkoutDate))}. Any unpaid rent still shows in the app.`,
+      email: true,
+    });
     return this.detail(ownerId, tenantId);
   }
 
@@ -260,6 +281,8 @@ export class TenantsService {
       if (!t.idDeleteAfter) await tx.tenant.update({ where: { id: tenantId }, data: { idDeleteAfter: new Date(Date.now() + ID_RETENTION_DAYS * 86_400_000) } });
       await this.audit.log({ actorUserId: ownerId, action: 'tenant.deactivate', entityType: 'tenant', entityId: tenantId }, tx);
     });
+    // A disabled account must not keep getting pushes on a phone it may no longer hold.
+    await this.notifications.removeAllDevices(t.userId);
     return this.detail(ownerId, tenantId);
   }
 

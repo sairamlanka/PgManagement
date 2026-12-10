@@ -340,12 +340,13 @@ model Receipt {
 }
 
 model DeviceToken {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  fcmToken  String   @unique @map("fcm_token")
-  platform  String
-  createdAt DateTime @default(now()) @map("created_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  fcmToken   String   @unique @map("fcm_token")
+  platform   String
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("device_tokens")
 }
@@ -357,10 +358,13 @@ model Notification {
   title     String
   body      String
   data      Json?
+  /// Stops scheduled reminders from repeating, e.g. "due:<invoiceId>:D-3".
+  dedupeKey String?   @map("dedupe_key")
   readAt    DateTime? @map("read_at")
   createdAt DateTime  @default(now()) @map("created_at")
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, dedupeKey])
   @@index([userId, createdAt])
   @@map("notifications")
 }

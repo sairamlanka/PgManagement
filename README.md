@@ -52,4 +52,4 @@ Invite and reset emails link to `pgmanager://app/activate?token=...` and `pgmana
 3. Tenant registration with invite email and Aadhaar image upload, search, move, check-out. **Done**
 4. Monthly invoices, owner dashboard, tenant home. **Done**
 5. Direct UPI payments: UPI intent and QR, UTR submission, owner confirmation, pay for others, receipts. **Done**
-6. Notifications and security hardening
+6. Notifications (inbox, push, email, rent reminders) and security hardening (S3 and SES drivers, safe access logs, route security sweep). **Done**

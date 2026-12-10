@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { randomToken, sha256 } from '../common/crypto.util';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { MailService } from '../mail/mail.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthTokensService } from './auth-tokens.service';
 import { normalisePhone, RegisterOwnerDto } from './dto/auth.dto';
@@ -37,6 +38,7 @@ export class AuthService {
     private readonly tokens: AuthTokensService,
     private readonly mail: MailService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -193,6 +195,15 @@ export class AuthService {
       await this.audit.log({ actorUserId: user.id, action: 'tenant.activated', entityType: 'user', entityId: user.id, ...meta }, tx);
       return user;
     });
+    const tenant = await this.prisma.tenant.findUnique({ where: { userId: user.id } });
+    if (tenant) {
+      await this.notifications.notify(tenant.ownerId, {
+        type: 'tenant.activated',
+        title: 'Tenant joined the app',
+        body: `${user.fullName} has set up their account and can now pay rent in the app.`,
+        data: { tenantId: tenant.id },
+      });
+    }
     return this.startSession(user, device);
   }
 

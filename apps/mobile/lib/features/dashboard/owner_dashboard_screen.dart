@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../notifications/notifications_screen.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../widgets/async_view.dart';
@@ -16,7 +17,10 @@ class OwnerDashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dash = ref.watch(ownerDashboardProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
+      appBar: AppBar(
+        title: const Text('Dashboard'),
+        actions: const [NotificationBell(path: '/owner/dashboard/notifications')],
+      ),
       body: AsyncView(
         value: dash,
         onRetry: () => ref.invalidate(ownerDashboardProvider),

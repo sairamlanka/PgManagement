@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { InvoiceStatus, PaymentMethod, PaymentOrderStatus, Prisma } from '@prisma/client';
 import { randomInt } from 'crypto';
 import { AuditService } from '../audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { formatPaise, periodLabel } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfirmOrderDto, OfflinePaymentDto } from './dto/payments.dto';
 import { renderReceiptPdf } from './receipt-pdf';
@@ -33,7 +35,11 @@ type OrderRow = Prisma.PaymentOrderGetPayload<{ include: typeof orderInclude }>;
  */
 @Injectable()
 export class PaymentsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   // ---------------- tenant side ----------------
 
@@ -163,6 +169,13 @@ export class PaymentsService {
       throw e;
     }
     await this.audit.log({ actorUserId: payerUserId, action: 'payment.utr_submitted', entityType: 'payment_order', entityId: orderId });
+    const payer = await this.prisma.user.findUniqueOrThrow({ where: { id: payerUserId } });
+    await this.notifications.notify(order.ownerId, {
+      type: 'payment.awaiting_confirmation',
+      title: 'Payment to confirm',
+      body: `${shortName(payer.fullName)} says they paid ${formatPaise(order.amountTotal)} by UPI. Check your bank app, then confirm it.`,
+      data: { orderId },
+    });
     return this.orderForPayer(payerUserId, orderId);
   }
 
@@ -227,9 +240,9 @@ export class PaymentsService {
    * apply it to each invoice in turn, issue one receipt per tenant. Confirming twice is a no-op.
    */
   async confirm(ownerId: string, orderId: string, dto: ConfirmOrderDto) {
-    await this.prisma.$transaction(async (tx) => {
+    const confirmedNow = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOrder(tx, ownerId, orderId);
-      if (order.status === 'CONFIRMED') return;
+      if (order.status === 'CONFIRMED') return false;
       if (order.status === 'REJECTED') throw new ConflictException({ code: 'ORDER_REJECTED', message: 'This payment was rejected' });
       if (dto.utr && order.utr && dto.utr !== order.utr) throw new BadRequestException({ code: 'UTR_MISMATCH', message: 'The tenant entered a different UPI reference' });
       const utr = order.utr ?? dto.utr ?? null;
@@ -289,8 +302,11 @@ export class PaymentsService {
         },
         tx,
       );
+      return true;
     });
-    return this.shapeOrderForOwner(await this.prisma.paymentOrder.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude }));
+    const row = await this.prisma.paymentOrder.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
+    if (confirmedNow) await this.notifyConfirmed(row);
+    return this.shapeOrderForOwner(row);
   }
 
   async reject(ownerId: string, orderId: string, reason: string) {
@@ -302,7 +318,15 @@ export class PaymentsService {
       await tx.paymentOrder.update({ where: { id: orderId }, data: { status: 'REJECTED', rejectReason: reason } });
       await this.audit.log({ actorUserId: ownerId, action: 'payment.rejected', entityType: 'payment_order', entityId: orderId, metadata: { reason } }, tx);
     });
-    return this.shapeOrderForOwner(await this.prisma.paymentOrder.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude }));
+    const row = await this.prisma.paymentOrder.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
+    await this.notifications.notify(row.payerUserId, {
+      type: 'payment.rejected',
+      title: 'Payment not confirmed',
+      body: `Your PG owner couldn't confirm your payment of ${formatPaise(row.amountTotal)}. Reason: ${reason}. Please check with them.`,
+      data: { orderId },
+      email: true,
+    });
+    return this.shapeOrderForOwner(row);
   }
 
   /** Owner records cash, a bank transfer or a UPI payment made outside the app. */
@@ -340,9 +364,17 @@ export class PaymentsService {
         { actorUserId: ownerId, action: 'payment.recorded_offline', entityType: 'invoice', entityId: inv.id, metadata: { method: dto.method, amountPaise: amount.toString(), paymentId: payment.id } },
         tx,
       );
-      return { paymentId: payment.id, receiptId: receipt.id };
+      return { paymentId: payment.id, receiptId: receipt.id, tenantUserId: inv.tenant.userId, period: inv.period, amount };
     });
-    return result;
+    const label = { CASH: 'in cash', BANK_TRANSFER: 'by bank transfer', UPI: 'by UPI' }[dto.method as PaymentMethod] ?? '';
+    await this.notifications.notify(result.tenantUserId, {
+      type: 'payment.recorded',
+      title: 'Payment received',
+      body: `Your PG owner recorded ${formatPaise(result.amount)} ${label} for ${periodLabel(result.period)} rent. Your receipt is ready.`,
+      data: { receiptId: result.receiptId },
+      email: true,
+    });
+    return { paymentId: result.paymentId, receiptId: result.receiptId };
   }
 
   /** Owner's collections ledger: every confirmed payment with payer and beneficiaries kept apart. */
@@ -430,6 +462,35 @@ export class PaymentsService {
     const inv = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId } });
     const paid = inv.amountPaid + amount;
     await tx.invoice.update({ where: { id: invoiceId }, data: { amountPaid: paid, status: paid >= inv.amountDue ? 'PAID' : 'PARTIAL' } });
+  }
+
+  /** Tells the payer, and each tenant whose rent they covered, that the owner confirmed the money. */
+  private async notifyConfirmed(order: OrderRow) {
+    const received = order.payments.reduce((a, p) => a + p.amountReceived, 0n);
+    await this.notifications.notify(order.payerUserId, {
+      type: 'payment.confirmed',
+      title: 'Payment confirmed',
+      body: `Your PG owner confirmed ${formatPaise(received)}. Your receipt is ready.`,
+      data: { orderId: order.id },
+      email: true,
+    });
+    const byTenant = new Map<string, { userId: string; periods: string[] }>();
+    for (const item of order.items) {
+      const user = item.invoice.tenant.user;
+      if (user.id === order.payerUserId) continue;
+      const entry = byTenant.get(user.id) ?? { userId: user.id, periods: [] };
+      entry.periods.push(periodLabel(item.invoice.period));
+      byTenant.set(user.id, entry);
+    }
+    for (const { userId, periods } of byTenant.values()) {
+      await this.notifications.notify(userId, {
+        type: 'payment.confirmed',
+        title: 'Your rent was paid',
+        body: `${shortName(order.payer.fullName)} paid your rent for ${periods.join(', ')}. Your receipt is ready.`,
+        data: { orderId: order.id },
+        email: true,
+      });
+    }
   }
 
   private async lockOrder(tx: Tx, ownerId: string, orderId: string) {

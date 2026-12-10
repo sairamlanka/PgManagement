@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/role_shell.dart';
 import '../dashboard/owner_dashboard_screen.dart';
+import '../notifications/notifications_screen.dart';
 import '../payments/owner_payments_screen.dart';
 import '../profile/profile_screen.dart';
 import '../properties/bed_board_screen.dart';
@@ -27,7 +28,11 @@ StatefulShellRoute ownerShellRoute() => StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => RoleShell(shell: shell, tabs: ownerTabs),
       branches: [
         StatefulShellBranch(routes: [
-          GoRoute(path: '/owner/dashboard', builder: (_, _) => const OwnerDashboardScreen()),
+          GoRoute(
+            path: '/owner/dashboard',
+            builder: (_, _) => const OwnerDashboardScreen(),
+            routes: [GoRoute(path: 'notifications', builder: (_, _) => const NotificationsScreen(owner: true))],
+          ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(

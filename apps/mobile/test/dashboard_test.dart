@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pg_manager/features/dashboard/dashboard_models.dart';
 import 'package:pg_manager/features/dashboard/dashboard_repository.dart';
 import 'package:pg_manager/features/dashboard/owner_dashboard_screen.dart';
+import 'package:pg_manager/features/notifications/notifications_repository.dart';
 import 'package:pg_manager/features/tenant_home/tenant_home_models.dart';
 import 'package:pg_manager/features/tenant_home/tenant_home_repository.dart';
 import 'package:pg_manager/features/tenant_home/tenant_home_screen.dart';
@@ -25,7 +26,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(500, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(ProviderScope(
-      overrides: [ownerDashboardProvider.overrideWith((ref) async => d)],
+      overrides: [ownerDashboardProvider.overrideWith((ref) async => d), unreadCountProvider.overrideWith((ref) async => 3)],
       child: const MaterialApp(home: OwnerDashboardScreen()),
     ));
     await tester.pumpAndSettle();
@@ -33,6 +34,7 @@ void main() {
     expect(find.text('₹24,000'), findsOneWidget);
     expect(find.text('Ravi Kumar'), findsOneWidget);
     expect(find.text('Overdue'), findsOneWidget);
+    expect(find.byTooltip('Notifications, 3 unread'), findsOneWidget);
   });
 
   testWidgets('tenant home shows rent, outstanding and a Pay rent button', (tester) async {
@@ -47,7 +49,7 @@ void main() {
       'recentPayments': [],
     });
     await tester.pumpWidget(ProviderScope(
-      overrides: [tenantHomeProvider.overrideWith((ref) async => h)],
+      overrides: [tenantHomeProvider.overrideWith((ref) async => h), unreadCountProvider.overrideWith((ref) async => 0)],
       child: const MaterialApp(home: TenantHomeScreen()),
     ));
     await tester.pumpAndSettle();
@@ -55,5 +57,6 @@ void main() {
     expect(find.text('This month: Unpaid'), findsOneWidget);
     expect(find.text('Pay rent'), findsOneWidget);
     expect(find.text('5 Dec 2026'), findsOneWidget);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
   });
 }
