@@ -1,0 +1,16 @@
+# Supabase CLI settings (used by `supabase link` / `supabase functions deploy`).
+project_id = "zslkfgzaxtafmmothnbn"
+
+[auth]
+site_url = "pgmanager://app"
+additional_redirect_urls = ["pgmanager://app/activate", "pgmanager://app/reset-password"]
+
+# Called by the database or before sign-in, so they check their own secret instead of a user JWT.
+[functions.deliver-notification]
+verify_jwt = false
+
+[functions.id-retention]
+verify_jwt = false
+
+[functions.phone-login]
+verify_jwt = false
