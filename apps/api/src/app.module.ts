@@ -14,6 +14,9 @@ import { PrismaModule } from './prisma/prisma.module';
 import { PropertiesModule } from './properties/properties.module';
 import { StorageModule } from './storage/storage.module';
 import { TenantsModule } from './tenants/tenants.module';
+import { InvoicesModule } from './invoices/invoices.module';
+import { JobsModule } from './jobs/jobs.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -37,6 +40,9 @@ import { TenantsModule } from './tenants/tenants.module';
     PropertiesModule,
     StorageModule,
     TenantsModule,
+    InvoicesModule,
+    DashboardModule,
+    JobsModule,
   ],
   controllers: [HealthController],
   providers: [

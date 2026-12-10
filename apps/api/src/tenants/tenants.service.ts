@@ -5,6 +5,8 @@ import { AuditService } from '../audit/audit.service';
 import { AuthTokensService } from '../auth/auth-tokens.service';
 import { maskId } from '../common/crypto.util';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { currentPeriod, nextPeriod } from '../common/period';
+import { InvoicesService } from '../invoices/invoices.service';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PropertiesService } from '../properties/properties.service';
@@ -36,6 +38,7 @@ export class TenantsService {
     private readonly mail: MailService,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    private readonly invoices: InvoicesService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -83,6 +86,11 @@ export class TenantsService {
     });
 
     await this.sendInvite(dto.email, dto.fullName, result.propertyName, result.token);
+    // Raise invoices from the joining month up to this month straight away (backdated joins get each month).
+    const now = currentPeriod();
+    for (let p = dto.joiningDate.slice(0, 7); p <= now; p = nextPeriod(p)) {
+      await this.invoices.generateForPeriod(p, ownerId);
+    }
     return this.detail(ownerId, result.tenant.id);
   }
 

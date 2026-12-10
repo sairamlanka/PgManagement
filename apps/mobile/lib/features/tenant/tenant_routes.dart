@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/role_shell.dart';
 import '../profile/profile_screen.dart';
+import '../tenant_home/tenant_home_screen.dart';
 
 const tenantTabs = [
   ShellTab('Home', Icons.home_outlined, Icons.home),
@@ -15,11 +16,7 @@ StatefulShellRoute tenantShellRoute() => StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => RoleShell(shell: shell, tabs: tenantTabs),
       branches: [
         StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/tenant/home',
-            builder: (_, _) => const PlannedScreen(
-                title: 'Home', icon: Icons.home, description: 'Your room, rent and payment status.'),
-          ),
+          GoRoute(path: '/tenant/home', builder: (_, _) => const TenantHomeScreen()),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(

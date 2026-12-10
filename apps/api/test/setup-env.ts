@@ -6,3 +6,4 @@ process.env.APP_LINK_BASE = 'pgmanager://app';
 process.env.MAIL_TRANSPORT = 'memory';
 process.env.THROTTLE_DISABLED = 'true';
 process.env.STORAGE_DIR = '/tmp/pg-manager-test-storage';
+process.env.JOBS_DISABLED = 'true';
