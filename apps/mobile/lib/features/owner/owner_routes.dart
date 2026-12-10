@@ -3,6 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/role_shell.dart';
 import '../profile/profile_screen.dart';
+import '../properties/bed_board_screen.dart';
+import '../properties/properties_screen.dart';
+import '../properties/property_detail_screen.dart';
+import '../properties/property_form_screen.dart';
+import '../properties/room_form_screen.dart';
+import '../properties/upi_setup_screen.dart';
 
 const ownerTabs = [
   ShellTab('Dashboard', Icons.dashboard_outlined, Icons.dashboard),
@@ -25,8 +31,25 @@ StatefulShellRoute ownerShellRoute() => StatefulShellRoute.indexedStack(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/owner/properties',
-            builder: (_, _) => const PlannedScreen(
-                title: 'Properties', icon: Icons.apartment, description: 'Add properties, rooms and beds.'),
+            builder: (_, _) => const PropertiesScreen(),
+            routes: [
+              GoRoute(path: 'new', builder: (_, _) => const PropertyFormScreen()),
+              GoRoute(path: 'beds', builder: (_, _) => const BedBoardScreen()),
+              GoRoute(
+                path: ':id',
+                builder: (_, s) => PropertyDetailScreen(propertyId: s.pathParameters['id']!),
+                routes: [
+                  GoRoute(path: 'rooms/new', builder: (_, s) => RoomFormScreen(propertyId: s.pathParameters['id']!)),
+                  GoRoute(
+                    path: 'upi',
+                    builder: (_, s) {
+                      final current = s.extra as (String?, String?)?;
+                      return UpiSetupScreen(propertyId: s.pathParameters['id']!, currentVpa: current?.$1, currentName: current?.$2);
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
         ]),
         StatefulShellBranch(routes: [

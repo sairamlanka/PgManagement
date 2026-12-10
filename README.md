@@ -48,7 +48,7 @@ Invite and reset emails link to `pgmanager://app/activate?token=...` and `pgmana
 ## Milestones
 
 1. Foundation: auth (register owner, login by email or mobile, refresh rotation, logout, forgot and reset password, tenant activation), schema, role-based app shells. **Done**
-2. Properties, rooms, beds and the bed availability board
+2. Properties, rooms, beds, owner UPI ID and the bed availability board. **Done**
 3. Tenant registration with invite email and Aadhaar image upload, search, move, check-out
 4. Monthly invoices, owner dashboard, tenant home
 5. Direct UPI payments: UPI intent and QR, UTR submission, owner confirmation, pay for others, receipts

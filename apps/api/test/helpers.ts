@@ -44,3 +44,20 @@ export async function registerOwner(app: INestApplication, overrides: Partial<ty
 }
 
 export type TestApp = Awaited<ReturnType<typeof createTestApp>>;
+
+export const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/** Creates an ACTIVE tenant user directly (tenant registration arrives in milestone 3) and logs in. */
+export async function createTenantLogin(t: TestApp, ownerId: string, email = 'tenant@example.com', phone = '9123456780') {
+  const { AuthService } = await import('../src/auth/auth.service');
+  const hash = await t.app.get(AuthService).hashPassword('Tenant12345');
+  const user = await t.prisma.user.create({
+    data: {
+      email, phone: `+91${phone}`, fullName: 'Ravi Kumar', passwordHash: hash, role: 'TENANT', status: 'ACTIVE',
+      tenant: { create: { ownerId, tenantCode: `T${phone.slice(-6)}` } },
+    },
+    include: { tenant: true },
+  });
+  const res = await t.http().post('/api/v1/auth/login').send({ identifier: email, password: 'Tenant12345' }).expect(200);
+  return { user, tenant: user.tenant!, accessToken: res.body.accessToken as string };
+}
