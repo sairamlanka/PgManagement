@@ -9,8 +9,8 @@ With the [Supabase CLI](https://supabase.com/docs/guides/cli) on your PC, from t
 ```bash
 supabase login
 supabase link --project-ref zslkfgzaxtafmmothnbn      # asks for the database password
-supabase db push                                       # applies supabase/migrations
-supabase functions deploy                              # deploys all functions in supabase/functions
+supabase db push --remote                              # applies supabase/migrations (CLI v3 defaults to a local stack)
+supabase functions deploy --project-ref zslkfgzaxtafmmothnbn   # deploys all functions in supabase/functions
 ```
 
 `supabase/config.toml` already turns off JWT checks for `deliver-notification`, `id-retention` (they use the webhook secret instead), `phone-login` and `forgot-password` (called before sign-in).
